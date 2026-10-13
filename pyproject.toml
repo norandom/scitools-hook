@@ -20,7 +20,8 @@ name = "scitools-hook"
 # floors, and architecture layering.
 # 0.3.0: documentation alignment with COBESY framework, mapping agentic use cases
 # to repository setup and the five packaged skills.
-version = "0.3.0"
+# 0.3.1: renamed files keep their history (a moved entity is judged against its own before value)
+version = "0.3.1"
 description = "Maintainability gate for git hooks and CI, backed by SciTools Understand."
 readme = "README.md"
 requires-python = ">=3.12"
