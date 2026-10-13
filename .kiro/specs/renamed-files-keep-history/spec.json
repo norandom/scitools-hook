@@ -1,0 +1,22 @@
+{
+  "feature_name": "renamed-files-keep-history",
+  "created_at": "2026-10-13T18:29:20Z",
+  "updated_at": "2026-10-13T18:29:20Z",
+  "language": "en",
+  "phase": "tasks-generated",
+  "approvals": {
+    "requirements": {
+      "generated": true,
+      "approved": true
+    },
+    "design": {
+      "generated": true,
+      "approved": true
+    },
+    "tasks": {
+      "generated": true,
+      "approved": true
+    }
+  },
+  "ready_for_implementation": true
+}

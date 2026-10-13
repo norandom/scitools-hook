@@ -55,7 +55,7 @@ from scitools_hook.config.models import (
     Settings,
     matching_pattern,
 )
-from scitools_hook.models.change import AffectedSet
+from scitools_hook.models.change import AffectedSet, NetDelta
 from scitools_hook.models.findings import RunResult
 from scitools_hook.models.snapshot import EntityKey, ProjectSnapshot, Side
 from scitools_hook.models.understand import AnalyzeResult
@@ -1167,3 +1167,41 @@ def test_the_configured_threshold_is_the_one_the_family_rule_is_held_to(
     )
 
     assert token_rules_of(harness.run()) == sorted(TOKEN_RULES)
+
+
+@pytest.mark.parametrize("complexity", [12, 13])
+def test_a_plan_rename_reaches_classification_ratchet_and_net(
+    git_repo: MakeGitRepo, tmp_path: Path, complexity: int
+) -> None:
+    """The run must pass its one rename map to all three consumers (renamed-files 1.3-1.6).
+
+    A fake analyser isolates the wiring from Understand: git supplies the rename while the
+    snapshots supply the names and metrics, exactly the two authorities the map combines.
+    """
+    old, new = "src/old/mod.py", "pkg/new/mod.py"
+    builder = git_repo()
+    builder.write(old, "def f():\n    return 1\n")
+    builder.stage(old)
+    builder.commit("initial")
+    builder.rename(old, new)
+    before = built(
+        "before", [routine(old, "old.mod.f", CyclomaticStrict=12, CountStmt=8, CountLineCode=14)]
+    )
+    after = built(
+        "after",
+        [routine(new, "pkg.new.mod.f", CyclomaticStrict=complexity, CountStmt=8, CountLineCode=14)],
+    )
+    harness = make_harness(
+        builder, tmp_path, answers={"after": [after, after], "before": [before, before]}
+    )
+    result = harness.run()
+    findings = [f for f in result.findings if f.rule == "routine.CyclomaticStrict"]
+    assert {old, new} <= harness.extractor.requested("before", 1)
+    threshold = next(f for f in findings if f.kind == "threshold")
+    assert threshold.before == 12
+    assert threshold.path == new
+    assert threshold.preexisting is (complexity == 12)
+    assert threshold.blocking is (complexity == 13)
+    ratcheted = [f for f in findings if f.kind == "ratchet"]
+    assert [(f.before, f.value) for f in ratcheted] == ([] if complexity == 12 else [(12, 13)])
+    assert result.net_delta == NetDelta(statements=0, lines=0, routines=1)

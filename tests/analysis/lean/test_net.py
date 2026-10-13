@@ -16,11 +16,13 @@ from typing import Final
 
 from scitools_hook.analysis.lean.net import net_delta, net_growth_finding
 from scitools_hook.models.change import AffectedSet, NetDelta
+from scitools_hook.models.git import StagedChange
 from scitools_hook.models.snapshot import (
     EntityKey,
     EntityRecord,
     EntityRef,
     ProjectSnapshot,
+    RenameMap,
     Side,
 )
 
@@ -326,3 +328,25 @@ def test_an_error_severity_makes_the_growth_finding_blocking() -> None:
     assert finding is not None
     assert finding.severity == "error"
     assert finding.blocking is True
+
+
+def test_a_pure_move_nets_zero_statements_and_lines_over_one_routine() -> None:
+    """A moved routine contributes once, with its own before counts (renamed-files 1.6)."""
+    before = snap("before", [routine(GONE, "old.mod.f", 8, 14)])
+    after = snap("after", [routine(SERVICE, "pkg.new.mod.f", 8, 14)])
+    renames = RenameMap.of([StagedChange(status="R", old_path=GONE, path=SERVICE)], after, before)
+    before = before.model_copy(update={"renames": renames})
+    assert net_delta(after, before, touching(SERVICE, deleted=(GONE,))) == NetDelta(
+        statements=0, lines=0, routines=1
+    )
+
+
+def test_a_move_with_a_changed_signature_counts_one_routine() -> None:
+    """The shared family pairing reaches the delta across both identity changes (1.5, 1.6)."""
+    before = snap("before", [routine(GONE, "old.mod.f", 8, 14, "request")])
+    after = snap("after", [routine(SERVICE, "pkg.new.mod.f", 9, 16, "request,limit")])
+    renames = RenameMap.of([StagedChange(status="R", old_path=GONE, path=SERVICE)], after, before)
+    before = before.model_copy(update={"renames": renames})
+    assert net_delta(after, before, touching(SERVICE, deleted=(GONE,))) == NetDelta(
+        statements=1, lines=2, routines=1
+    )

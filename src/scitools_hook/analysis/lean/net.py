@@ -79,9 +79,11 @@ def net_delta(
     if before is None:
         return None
     paths = set(affected.files) | set(affected.deleted_files)
-    pairs = _paired(
-        _routines(after, paths), _routines(before, paths), pair_changed_signatures(after, before)
+    renames = pair_changed_signatures(after, before)
+    renames.update(
+        (key, old) for key in after.entities if (old := before.renames.before_key(key)) is not None
     )
+    pairs = _paired(_routines(after, paths), _routines(before, paths), renames)
     return NetDelta(
         statements=sum(_movement(now, was, STATEMENT_METRIC) for now, was in pairs),
         lines=sum(_movement(now, was, LINE_METRIC) for now, was in pairs),

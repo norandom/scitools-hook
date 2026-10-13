@@ -120,7 +120,7 @@ from scitools_hook.models.findings import (
     structure_rule,
 )
 from scitools_hook.models.git import CommitRange
-from scitools_hook.models.snapshot import ParseError, ProjectSnapshot, Side
+from scitools_hook.models.snapshot import ParseError, ProjectSnapshot, RenameMap, Side
 from scitools_hook.models.understand import AnalyzeResult
 from scitools_hook.paths import classify_file
 from scitools_hook.report.hints import HintCatalogue, construct_of
@@ -234,8 +234,8 @@ class CheckPipeline:
             return self._nothing_analyzed(selection, repo.root, started)
         analyses = self._engine.analyse(plan)
         source = _before_hooks(self.ctx, self._dbm, plan)
-        after, before, affected = self._engine.observe(plan, analyses, before=source)
-        seen = Observed(after=after, before=before, affected=affected, analyses=analyses)
+        seen = _observe(self._engine, plan, analyses, source)
+        after, before, affected = seen.after, seen.before, seen.affected
         specs = list(self.ctx.availability.thresholds)
         stored, unreadable = self._store.load(specs)
         effective, issues = baseline_rules.apply(specs, stored)
@@ -633,6 +633,26 @@ def _guided(finding: Finding, hints: HintCatalogue) -> Finding:
     if example is not None:
         update["details"] = {**finding.details, "example": example}
     return finding.model_copy(update=update)
+
+
+def _observe(
+    engine: Engine,
+    plan: AnalysisPlan,
+    analyses: Mapping[Side, AnalyzeResult],
+    source: BeforeSource,
+) -> Observed:
+    """Read both sides, keeping renamed files' history on the before snapshot."""
+    # Rename history lives at the old path, which the ordinary check narrows away
+    # with deletions. Keep it in the before extraction for renamed-files req 1.1.
+    after, before, affected = engine.observe(
+        plan,
+        analyses,
+        before=source,
+        include_deleted=any(change.status == "R" for change in plan.changes),
+    )
+    if before is not None:
+        before = before.model_copy(update={"renames": RenameMap.of(plan.changes, after, before)})
+    return Observed(after=after, before=before, affected=affected, analyses=analyses)
 
 
 def _before_hooks(ctx: RunContext, dbm: DatabaseManager, plan: AnalysisPlan) -> BeforeSource:

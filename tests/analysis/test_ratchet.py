@@ -18,6 +18,7 @@ from typing import Literal
 import pytest
 from fixtures import APP, BUILD_PARSER, ENGINE_CLASS, RULES, snapshot_fixture
 
+from scitools_hook.analysis.classify import classify
 from scitools_hook.analysis.ratchet import (
     attach_before,
     evaluate_ratchet,
@@ -26,14 +27,16 @@ from scitools_hook.analysis.ratchet import (
 )
 from scitools_hook.analysis.thresholds import evaluate_thresholds, with_floor
 from scitools_hook.config.metric_names import Scope, parse_metric_name
-from scitools_hook.config.models import Limit, Severity, ThresholdSpec
+from scitools_hook.config.models import Limit, RatchetSettings, Severity, ThresholdSpec
 from scitools_hook.models.findings import EffectiveThreshold, Finding
+from scitools_hook.models.git import StagedChange
 from scitools_hook.models.snapshot import (
     EntityKey,
     EntityRecord,
     EntityRef,
     ParseError,
     ProjectSnapshot,
+    RenameMap,
     Side,
 )
 
@@ -988,3 +991,72 @@ def test_a_metric_without_a_floor_is_compared_across_the_same_crossing() -> None
     assert finding.rule == "routine.CountLineCode"
     assert finding.before == pytest.approx(32.0)
     assert finding.value == pytest.approx(54.0)
+
+
+MOVED_FROM = routine("old.mod.f", "rows", "src/old/mod.py")
+MOVED_TO = routine("pkg.new.mod.f", "rows", "pkg/new/mod.py")
+MOVE = StagedChange(status="R", old_path=MOVED_FROM.path, path=MOVED_TO.path)
+
+
+def test_a_moved_unchanged_routine_is_silent() -> None:
+    """A package move earns no ratchet finding for old debt (renamed-files req 1.4)."""
+    before, after = side("before", {MOVED_FROM: 70}), side("after", {MOVED_TO: 70})
+    before = before.model_copy(update={"renames": RenameMap.of([MOVE], after, before)})
+    assert evaluate_ratchet(after, before, {MOVED_TO}, [LINE_LIMIT]) == []
+
+
+def test_a_moved_worsened_routine_reports_its_own_before_value() -> None:
+    """The move cannot hide growth, and the finding points to the new file (1.4)."""
+    before, after = side("before", {MOVED_FROM: 70}), side("after", {MOVED_TO: 75})
+    before = before.model_copy(update={"renames": RenameMap.of([MOVE], after, before)})
+    (finding,) = evaluate_ratchet(after, before, {MOVED_TO}, [LINE_LIMIT])
+    assert (finding.before, finding.value, finding.path) == (70, 75, MOVED_TO.path)
+    assert finding.entity is not None and finding.entity.key == MOVED_TO
+
+
+def test_a_signature_change_across_a_move_pairs() -> None:
+    """One removed and one added signature still share a translated family (1.5)."""
+    changed = MOVED_TO.model_copy(update={"parameters": "rows,limit"})
+    before, after = side("before", {MOVED_FROM: 70}), side("after", {changed: 75})
+    before = before.model_copy(update={"renames": RenameMap.of([MOVE], after, before)})
+    assert pair_changed_signatures(after, before) == {changed: MOVED_FROM}
+    (finding,) = evaluate_ratchet(after, before, {changed}, [LINE_LIMIT])
+    assert (finding.before, finding.value) == (70, 75)
+    attached = attach_before(evaluate_thresholds(after, {changed}, [LINE_LIMIT]).findings, before)
+    assert attached[0].before is None
+
+
+def test_a_moved_unchanged_overload_is_removed_from_signature_pairing() -> None:
+    """An unchanged sibling must not make the one changed signature ambiguous (1.5)."""
+    old_other = MOVED_FROM.model_copy(update={"parameters": "rows,limit"})
+    new_other = MOVED_TO.model_copy(update={"parameters": "rows,limit,skip"})
+    before = side("before", {MOVED_FROM: 70, old_other: 80})
+    after = side("after", {MOVED_TO: 70, new_other: 85})
+    before = before.model_copy(update={"renames": RenameMap.of([MOVE], after, before)})
+    assert pair_changed_signatures(after, before) == {new_other: old_other}
+    (finding,) = evaluate_ratchet(after, before, set(after.entities), [LINE_LIMIT])
+    assert (finding.before, finding.value) == (80, 85)
+
+
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_a_moved_violation_is_preexisting_only_when_the_old_file_was_read(unreadable: bool) -> None:
+    """Old debt stays old, but a parse error in the old path is unknown (1.3, 2.2)."""
+    before, after = side("before", {MOVED_FROM: 70}), side("after", {MOVED_TO: 70})
+    if unreadable:
+        before.parse_errors = [ParseError(path=Path(MOVED_FROM.path), message="syntax error")]
+    before = before.model_copy(update={"renames": RenameMap.of([MOVE], after, before)})
+    findings = attach_before(evaluate_thresholds(after, {MOVED_TO}, [LINE_LIMIT]).findings, before)
+    (finding,) = classify(findings, RatchetSettings(), {})
+    assert finding.before == (None if unreadable else 70)
+    assert finding.preexisting is not unreadable
+    assert finding.blocking is unreadable
+
+
+@pytest.mark.parametrize("parameters", ["rows", "rows,limit"])
+def test_a_moved_routine_from_an_unreadable_file_is_not_ratcheted(parameters: str) -> None:
+    """Neither exact nor signature pairing may compare an old parse-error value (2.2)."""
+    changed = MOVED_TO.model_copy(update={"parameters": parameters})
+    before, after = side("before", {MOVED_FROM: 70}), side("after", {changed: 75})
+    before.parse_errors = [ParseError(path=Path(MOVED_FROM.path), message="syntax error")]
+    before = before.model_copy(update={"renames": RenameMap.of([MOVE], after, before)})
+    assert evaluate_ratchet(after, before, {changed}, [LINE_LIMIT]) == []

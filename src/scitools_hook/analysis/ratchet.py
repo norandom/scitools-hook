@@ -100,7 +100,7 @@ from scitools_hook.analysis.thresholds import resolve_for_path
 from scitools_hook.config.metric_names import ELEMENT_SCOPES, below_floor, format_metric_name
 from scitools_hook.config.models import DECOMPOSITION_COUNTS, Limit, PathScope
 from scitools_hook.models.findings import EffectiveThreshold, Finding, build_rule_name
-from scitools_hook.models.snapshot import EntityKey, EntityRecord, ProjectSnapshot
+from scitools_hook.models.snapshot import EntityKey, EntityRecord, ProjectSnapshot, RenameMap
 
 Bound = Literal["max", "min"]
 """Which bound of a limit a worsening value moved towards."""
@@ -213,8 +213,12 @@ def pair_changed_signatures(
     The empty answer is the common one -- a project whose signatures did not change pairs
     nothing -- so this is built once per run rather than per threshold.
     """
-    added = _grouped_by_family(key for key in after.entities if key not in before.entities)
-    removed = _grouped_by_family(key for key in before.entities if key not in after.entities)
+    renames = before.renames
+    surviving = {renames.translate(key) for key in after.entities}
+    added = _grouped_by_family(
+        (key for key in after.entities if renames.translate(key) not in before.entities), renames
+    )
+    removed = _grouped_by_family(key for key in before.entities if key not in surviving)
     pairs: dict[EntityKey, EntityKey] = {}
     for family, new_keys in added.items():
         old_keys = removed.get(family, ())
@@ -223,11 +227,13 @@ def pair_changed_signatures(
     return pairs
 
 
-def _grouped_by_family(keys: Iterable[EntityKey]) -> dict[tuple[str, str, str], list[EntityKey]]:
+def _grouped_by_family(
+    keys: Iterable[EntityKey], renames: RenameMap = RenameMap.EMPTY
+) -> dict[tuple[str, str, str], list[EntityKey]]:
     """The given keys gathered under ``EntityKey.family``."""
     families: dict[tuple[str, str, str], list[EntityKey]] = {}
     for key in keys:
-        families.setdefault(key.family, []).append(key)
+        families.setdefault(renames.translate(key).family, []).append(key)
     return families
 
 
@@ -315,7 +321,7 @@ class _PreChange:
 
     def unreadable(self, key: EntityKey) -> bool:
         """Whether this side failed to parse ``key``'s file; see the module docstring."""
-        return key.path in self.blind
+        return self.snapshot.renames.translate(key).path in self.blind
 
     def record_of(self, key: EntityKey) -> EntityRecord | None:
         """``key``'s pre-change record: its own, or the one its signature change left behind.
@@ -326,7 +332,7 @@ class _PreChange:
         record = self.snapshot.entities.get(key)
         if record is not None:
             return record
-        was = self.paired.get(key)
+        was = self.snapshot.renames.before_key(key) or self.paired.get(key)
         return None if was is None else self.snapshot.entities.get(was)
 
 
@@ -533,9 +539,13 @@ def _with_before(
     """``finding`` with its pre-change value, or unchanged when there is none to give."""
     if finding.kind != "threshold" or finding.entity is None or finding.metric is None:
         return finding
-    if finding.entity.key.path in blind:
+    key = finding.entity.key
+    if before.renames.translate(key).path in blind:
         return finding
-    record = before.entities.get(finding.entity.key)
+    record = before.entities.get(key)
+    old_key = before.renames.before_key(key)
+    if record is None and old_key is not None:
+        record = before.entities.get(old_key)
     if record is None:
         return finding
     if below_floor(record.metrics, finding.metric, minimum):

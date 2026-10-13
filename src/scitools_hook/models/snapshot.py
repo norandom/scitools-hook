@@ -34,14 +34,26 @@ it resolved, :class:`CallNode` says per routine how many of its own call sites d
 :attr:`ProjectSnapshot.call_graph_holds` says which routines the graph covers in the first
 place. A rule may report that a routine reaches *at least* what the graph shows. It may never
 report that a routine reaches nothing.
+
+Entity history across files git reports as renamed (renamed-files req 1.1-1.7).
+
+Moving 187 files into a package made 109 old violations read as additions and reported
++24,205 lines for a change that added none. Paths alone cannot join that history: Python
+longnames carry the module too, and each snapshot is the authority for its own prefix.
+
+Confirmed keys and translated candidates answer different questions. Only a confirmed
+key may excuse a threshold violation (req 1.3); a candidate with new parameters may still
+identify the family in which the ratchet checks for one removed and one added signature
+(req 1.5). Keeping those answers separate leaves genuinely new entities added (req 1.7).
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -56,6 +68,9 @@ from pydantic import (
 )
 
 from scitools_hook.config.metric_names import Scope
+
+if TYPE_CHECKING:
+    from scitools_hook.models.git import StagedChange
 
 Side = Literal["before", "after"]
 """Which side of the change a snapshot describes."""
@@ -593,10 +608,111 @@ class TokenIndex(DataModel):
     """
 
 
+def module_prefix(records: Iterable[EntityRef]) -> str | None:
+    """The shortest qualified prefix left after an entity's own name (req 1.2).
+
+    A top-level declaration wins over a member's enclosing class. Unqualified names give
+    no module evidence; file records often carry a path instead and use the name fallback.
+    """
+    prefixes = (
+        ref.key.longname[: -len(ref.name) - 1]
+        for ref in records
+        if ref.name and ref.key.longname.endswith(f".{ref.name}")
+    )
+    return min(prefixes, key=len, default=None)
+
+
+@dataclass(frozen=True)
+class RenameMap:
+    """After key -> before key for entities of files git reported as renamed."""
+
+    _by_after: Mapping[EntityKey, EntityKey]
+    _translated: Mapping[EntityKey, EntityKey] = field(default_factory=dict)
+    EMPTY: ClassVar[RenameMap]
+
+    @classmethod
+    def of(
+        cls, changes: Iterable[StagedChange], after: ProjectSnapshot, before: ProjectSnapshot
+    ) -> Self:
+        """Join git's rename endpoints using only the two snapshots' names (req 1.1).
+
+        Index each snapshot once: a package move names many files, and rescanning the
+        entire project for each endpoint makes the cost grow with both populations.
+        """
+        after_files, before_files = _by_file(after), _by_file(before)
+        translated: dict[EntityKey, EntityKey] = {}
+        for change in changes:
+            if change.status != "R" or change.old_path is None:
+                continue
+            translated.update(
+                _file_candidates(
+                    after_files.get(change.path, ()), before_files.get(change.old_path, ())
+                )
+            )
+        matched = {key: was for key, was in translated.items() if was in before.entities}
+        return cls(matched, translated)
+
+    def before_key(self, key: EntityKey) -> EntityKey | None:
+        """The confirmed before identity, or unknown for a new entity (req 1.7)."""
+        return self._by_after.get(key)
+
+    def translate(self, key: EntityKey) -> EntityKey:
+        """The old identity, keeping new parameters open for family pairing (req 1.5)."""
+        return self._by_after.get(key, self._translated.get(key, key))
+
+
+RenameMap.EMPTY = RenameMap({})
+
+
+def _by_file(snapshot: ProjectSnapshot) -> dict[str, list[EntityRef]]:
+    """One side's refs grouped by their recorded path; paths do not imply module names."""
+    files: dict[str, list[EntityRef]] = {}
+    for record in snapshot.entities.values():
+        files.setdefault(record.key.path, []).append(record.ref)
+    return files
+
+
+def _file_candidates(
+    after: Sequence[EntityRef], before: Sequence[EntityRef]
+) -> dict[EntityKey, EntityKey]:
+    """Translate one file, with a unique-name fallback for unqualified refs (req 1.1).
+
+    No before entities means no history to translate (req 1.2). A fallback name must be
+    unique in this file and agree on scope, so two methods called ``run`` cannot excuse
+    each other's debt. Parameters and duplicate ordinals remain part of the exact key.
+    """
+    if not before:
+        return {}
+    old_prefix, new_prefix = module_prefix(before), module_prefix(after)
+    names: dict[str, list[EntityRef]] = {}
+    for ref in before:
+        names.setdefault(ref.name, []).append(ref)
+    translated: dict[EntityKey, EntityKey] = {}
+    for ref in after:
+        key = ref.key
+        if (
+            old_prefix is not None
+            and new_prefix is not None
+            and key.longname.startswith(new_prefix + ".")
+        ):
+            translated[key] = key.model_copy(
+                update={
+                    "path": before[0].key.path,
+                    "longname": old_prefix + key.longname[len(new_prefix) :],
+                }
+            )
+        elif len(matches := names.get(ref.name, [])) == 1 and matches[0].key.scope == key.scope:
+            translated[key] = matches[0].key.model_copy(
+                update={"parameters": key.parameters, "ordinal": key.ordinal}
+            )
+    return translated
+
+
 class ProjectSnapshot(DataModel):
     """Immutable view of one database side; every rule works on these, never on live objects."""
 
     side: Side
+    renames: RenameMap = Field(default=RenameMap.EMPTY, exclude=True)
     languages: list[str] = Field(default_factory=list)
     entities: dict[EntityKey, EntityRecord] = Field(default_factory=dict)
     file_edges: list[DepEdge] = Field(default_factory=list)
