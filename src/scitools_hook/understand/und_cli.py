@@ -832,6 +832,28 @@ def set_git_repository(cli: UndCli, db: Path, repo: Path) -> None:
     _reject_error_shape(result)
 
 
+def set_python_import_paths(cli: UndCli, db: Path, root: Path, paths: Sequence[str]) -> None:
+    """Point the database's Python import resolution at ``root/<path>`` for each path.
+
+    Measured on Build 1262: ``und -db X settings -PythonImportPaths A B`` exits 0 and
+    ``und -db X list -all settings`` reads the two back under ``ImportPaths:``; a second call
+    replaces the list rather than extending it. The paths are made absolute under ``root``,
+    which is whatever tree the database was built over -- a shadow tree, the repository, a
+    worktree -- because the setting names directories, not patterns, and a relative entry
+    would be read against the database's own location.
+
+    Nothing is written when ``paths`` is empty, so a configuration without the key sends the
+    same commands it always did. Never under ``-quiet``, for the reason :func:`set_git_repository`
+    gives: an unrecognised setting is an ``Error:`` line at status 0.
+    """
+    if not paths:
+        return
+    argv = ["settings", "-PythonImportPaths", *(str(root / path) for path in paths)]
+    result = cli.run(argv, db=db)
+    _reject_failure(result)
+    _reject_error_shape(result)
+
+
 ARCH_STATUSES: Final = ("active", "available")
 """What ``und arch -list`` prints after each name; anything else on a line is not one."""
 

@@ -150,10 +150,23 @@ def _project(cfg: ProjectSettings, notes: Mapping[str, str]) -> str:
         if cfg.languages is not None
         else '# languages = ["Python", "C++"]  # default: detected from file types'
     )
+    import_paths = (
+        _line("python_import_paths", cfg.python_import_paths)
+        if cfg.python_import_paths
+        else (
+            '# python_import_paths = ["src", "packages/my-package"]'
+            "  # default: none; the directories Understand resolves Python imports from"
+        )
+    )
     return _section(
         "[project]",
         ["Glob patterns (relative to the repository root) selecting files for analysis."],
-        [_line("include", cfg.include), _exclude_line(cfg.exclude, notes), languages],
+        [
+            _line("include", cfg.include),
+            _exclude_line(cfg.exclude, notes),
+            languages,
+            import_paths,
+        ],
     )
 
 

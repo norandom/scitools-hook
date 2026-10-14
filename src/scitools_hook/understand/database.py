@@ -130,6 +130,7 @@ from scitools_hook.understand.und_arch import (
 from scitools_hook.understand.und_cli import (
     ALL,
     UndCli,
+    set_python_import_paths,
     und_exclusions,
 )
 
@@ -428,6 +429,7 @@ class DatabaseManager:
                     f"Try {target.with_suffix('.und')}."
                 ),
             )
+        set_python_import_paths(self._und, target, root, self._settings.project.python_import_paths)
         self._und.add(target, root, und_exclusions(self._settings.project.exclude))
         self._und.analyze(target, ALL)
         return target
@@ -703,6 +705,7 @@ class DatabaseManager:
         self._progress.note(
             f"created the {side} analysis database with {', '.join(languages)} enabled"
         )
+        set_python_import_paths(self._und, db, tree, self._settings.project.python_import_paths)
         self._und.add(db, tree, [])
         return _Pass(
             self._und.analyze(
@@ -720,6 +723,10 @@ class DatabaseManager:
         analysing one is an error); a ``no`` to the second sends the whole run through a full
         analysis, because a name that cannot be written cannot be worked around.
         """
+        # Re-applied on every incremental pass, not only at `create`: the setting lives in the
+        # database, and a database built before the operator added the key would otherwise
+        # keep resolving imports the old way until something forced a full rebuild.
+        set_python_import_paths(self._und, db, tree, self._settings.project.python_import_paths)
         removals = _selection(tree, delta.deleted, languages)
         changed = _selection(tree, sorted({*delta.added, *delta.modified}), languages)
         blocked = _unlistable([*removals, *changed])

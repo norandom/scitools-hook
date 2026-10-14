@@ -84,6 +84,7 @@ def test_template_documents_optional_settings_as_commented_examples() -> None:
     assert "# [[structure.coupling]]" in text
     assert "# home = " in text
     assert "# languages = " in text
+    assert "# python_import_paths = " in text
     assert "# config = " in text
     data = tomllib.loads(text)
     assert "layers" not in data["structure"]
@@ -113,6 +114,7 @@ def test_template_reflects_custom_settings() -> None:
     custom.understand.home = Path("/opt/scitools")
     custom.codecheck.config = "AllChecks"
     custom.project.languages = ["Python"]
+    custom.project.python_import_paths = ["src", "packages/kernel"]
     text = render_template(custom)
     assert Settings.model_validate(tomllib.loads(text)) == custom
     assert "\n[[structure.layers]]\n" in text

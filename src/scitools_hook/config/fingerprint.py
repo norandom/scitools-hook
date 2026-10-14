@@ -59,6 +59,10 @@ def analysis_fingerprint(settings: Settings) -> str:
         "languages": settings.project.languages,
         "include": sorted(settings.project.include),
         "exclude": sorted(settings.project.exclude),
+        # The import paths decide how Understand resolves every Python import, which is to say
+        # which entity a reference lands on; a database analysed without them answers
+        # different reference facts and different coupling, so it is a different analysis.
+        "python_import_paths": list(settings.project.python_import_paths),
         "architecture": settings.structure.architecture,
         "architecture_file": _text(settings.structure.architecture_file),
         "architecture_options": dict(sorted(settings.structure.architecture_options.items())),

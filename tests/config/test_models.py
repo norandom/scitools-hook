@@ -394,6 +394,20 @@ def test_project_settings_defaults() -> None:
     assert project.include == ["**"]
     assert project.exclude == []
     assert project.languages is None
+    assert project.python_import_paths == []
+
+
+def test_python_import_paths_are_relative_and_inside_the_repository() -> None:
+    """They are resolved under every analysis root -- the shadow trees among them -- so an
+    absolute path or one that climbs out would name a directory those trees do not hold."""
+    assert ProjectSettings(python_import_paths=["src", "packages/a"]).python_import_paths == [
+        "src",
+        "packages/a",
+    ]
+    with pytest.raises(ValidationError):
+        ProjectSettings(python_import_paths=["/opt/src"])
+    with pytest.raises(ValidationError):
+        ProjectSettings(python_import_paths=["../sibling"])
 
 
 def test_codecheck_settings_defaults() -> None:

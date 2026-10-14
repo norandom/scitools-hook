@@ -43,6 +43,7 @@ from scitools_hook.understand.und_cli import (
     UndCli,
     create_from_commit,
     set_git_repository,
+    set_python_import_paths,
     und_exclusions,
 )
 
@@ -106,6 +107,7 @@ class CommitBuild:
     repo: Path
     key: BeforeKey
     exclude: tuple[str, ...] = ()
+    python_import_paths: tuple[str, ...] = ()
     accuracy: bool = False
     sarif: Path | None = None
 
@@ -176,6 +178,7 @@ def build(cli: UndCli, request: CommitBuild) -> AnalyzeResult:
     )
     cli.add(request.paths.before_db, request.repo, und_exclusions(request.exclude))
     set_git_repository(cli, request.paths.before_db, request.repo)
+    set_python_import_paths(cli, request.paths.before_db, request.repo, request.python_import_paths)
     return cli.analyze(request.paths.before_db, ALL, accuracy=request.accuracy, sarif=request.sarif)
 
 
@@ -323,6 +326,7 @@ def _request(attempt: Attempt, commit: str, state: SyncState, build: str) -> Com
         paths=attempt.paths,
         repo=attempt.repo,
         exclude=tuple(attempt.settings.project.exclude),
+        python_import_paths=tuple(attempt.settings.project.python_import_paths),
         key=BeforeKey.of(
             commit=commit,
             languages=attempt.settings.project.languages or state.languages,

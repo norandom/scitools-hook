@@ -119,6 +119,27 @@ Two exclusions worth adding deliberately:
   source and will judge them by file-scope rules. See
   [Languages](languages.md#web-is-one-language-and-it-will-enrol-your-assets-as-source).
 
+### Python import paths
+
+```toml
+[project]
+python_import_paths = ["src", "packages/kernel", "packages/reporting"]
+```
+
+The directories, relative to the repository root, that Understand resolves Python imports
+from. Without them Understand resolves an import only against the importing file's own
+directory, so a `src` layout and every workspace member under `packages/` are unresolved;
+a routine called under a name that is defined in two places is then bound to the wrong one,
+and two directories that never import each other can read as a dependency cycle.
+
+Measured on a 1,457-file repository with a `src` layout and six workspace packages: 23% of
+files analysed cleanly without the paths and 51% with them, and 1,034 references the
+analysis had drawn between two packages that share no import were gone. The paths are set on
+every database the gate builds, under whatever tree that database analyses (a shadow tree,
+the repository at a commit, a worktree), and they are part of the analysis fingerprint, so
+adding them rebuilds the cached before side. Empty by default, which leaves Understand's own
+resolution alone.
+
 ## Different limits for different directories
 
 A path scope changes the numbers a file is judged by. It never removes a file from the

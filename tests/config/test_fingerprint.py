@@ -77,11 +77,13 @@ def test_neither_do_the_severities_the_ratchet_or_the_baseline() -> None:
         {"languages": ["Python"]},
         {"include": ["src/**"]},
         {"exclude": ["vendor/**"]},
+        {"python_import_paths": ["src"]},
     ],
-    ids=["languages", "include", "exclude"],
+    ids=["languages", "include", "exclude", "python_import_paths"],
 )
 def test_what_enters_the_database_changes_the_fingerprint(overrides: dict[str, object]) -> None:
-    """The file set and the language set decide what the database holds (requirement 2.4)."""
+    """The file set and the language set decide what the database holds (requirement 2.4);
+    the import paths decide which entity every Python reference lands on."""
     base = default_settings()
     moved = changed(project=base.project.model_copy(update=overrides))
 

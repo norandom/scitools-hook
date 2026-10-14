@@ -21,7 +21,12 @@ import pytest
 from und_stub import RecordingLog, UndStub, cli, db_path, write_stub
 
 from scitools_hook.errors import AnalysisFailedError
-from scitools_hook.understand.und_cli import GitSource, create_from_commit, set_git_repository
+from scitools_hook.understand.und_cli import (
+    GitSource,
+    create_from_commit,
+    set_git_repository,
+    set_python_import_paths,
+)
 
 
 @pytest.fixture
@@ -179,3 +184,43 @@ def test_a_setting_refused_at_status_zero_is_still_refused(
 
     with pytest.raises(AnalysisFailedError):
         set_git_repository(cli(stub, log), db_path(tmp_path), tmp_path / "repo")
+
+
+def test_python_import_paths_are_written_absolute_under_the_analysis_root(
+    stub: UndStub, log: RecordingLog, tmp_path: Path
+) -> None:
+    """Measured: ``und -db X settings -PythonImportPaths A B`` exits 0 and ``list -all
+    settings`` reads both back under ``ImportPaths:``. The configured entries are
+    repository-relative; the database gets them under whatever tree it was built over."""
+    db = db_path(tmp_path)
+    root = tmp_path / "shadow"
+
+    set_python_import_paths(cli(stub, log), db, root, ("src", "packages/kernel"))
+
+    assert stub.argv == [
+        "-db",
+        str(db),
+        "settings",
+        "-PythonImportPaths",
+        str(root / "src"),
+        str(root / "packages/kernel"),
+    ]
+    assert "-quiet" not in stub.argv
+
+
+def test_no_import_paths_means_no_settings_command(
+    stub: UndStub, log: RecordingLog, tmp_path: Path
+) -> None:
+    """A configuration without the key sends exactly the commands it always did."""
+    set_python_import_paths(cli(stub, log), db_path(tmp_path), tmp_path / "shadow", ())
+
+    assert log.entries == []
+
+
+def test_a_refused_import_path_setting_is_an_analysis_failure(
+    stub: UndStub, log: RecordingLog, tmp_path: Path
+) -> None:
+    stub.plan({"settings": {"stdout": "Error: -PythonImportPaths is not a recognized setting\n"}})
+
+    with pytest.raises(AnalysisFailedError):
+        set_python_import_paths(cli(stub, log), db_path(tmp_path), tmp_path / "shadow", ("src",))

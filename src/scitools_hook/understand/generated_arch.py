@@ -54,6 +54,7 @@ from scitools_hook.understand.und_cli import (
     create_from_commit,
     generate_arch,
     set_git_repository,
+    set_python_import_paths,
     und_exclusions,
 )
 
@@ -89,6 +90,7 @@ class Generation:
     commit: str
     languages: tuple[str, ...]
     exclude: tuple[str, ...] = ()
+    python_import_paths: tuple[str, ...] = ()
     options: Mapping[str, str] | None = None
 
 
@@ -123,6 +125,7 @@ def generate_for_commit(cli: UndCli, request: Generation, name: str) -> ArchNode
     )
     cli.add(request.db, request.repo, und_exclusions(request.exclude))
     set_git_repository(cli, request.db, request.repo)
+    set_python_import_paths(cli, request.db, request.repo, request.python_import_paths)
     cli.analyze(request.db, ALL)
     generated = generate_arch(cli, request.db, name, options=request.options)
     return _repository_relative(generated, request.repo)
@@ -278,6 +281,7 @@ def _request(site: Site, commit: str, state: SyncState) -> Generation:
         commit=commit,
         languages=tuple(site.settings.project.languages or state.languages),
         exclude=tuple(site.settings.project.exclude),
+        python_import_paths=tuple(site.settings.project.python_import_paths),
         options=site.settings.structure.architecture_options or None,
     )
 
