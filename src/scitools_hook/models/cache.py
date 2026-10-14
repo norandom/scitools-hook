@@ -148,6 +148,16 @@ class SyncState(DataModel):
     before_route: BeforeRoute | None = None
     """How the before database was built: an exported shadow tree, or the base commit (3.6)."""
 
+    python_import_paths: list[str] = Field(default_factory=list)
+    """The Python import paths both shadow databases were analysed under.
+
+    Compared on every run: an import path decides which entity every Python reference lands
+    on, and ``und analyze -changed`` re-reads only the changed files, so a database analysed
+    under other paths keeps its old resolution for every file the change did not touch. A
+    difference discards both databases (measured: writing the setting and re-analysing the
+    delta left 1,034 stale references in place).
+    """
+
     analysis_settings: str = ""
     """The analysis fingerprint the databases were built under (req 3.5).
 

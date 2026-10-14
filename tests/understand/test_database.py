@@ -207,7 +207,7 @@ class Harness:
         """Forget the recorded calls, so the next assertion is about the next run only."""
         self.und.calls.clear()
 
-    def restart(self, version_text: str = BUILD) -> Harness:
+    def restart(self, version_text: str = BUILD, settings: Settings | None = None) -> Harness:
         """The next *process*: a new manager over the same cache, as a second commit gets.
 
         Every other test reuses one manager across two runs, which is the harsher case for
@@ -216,7 +216,7 @@ class Harness:
         changed it on a live one would be asking a question production never asks.
         """
         und = UndStub(version_text=version_text)
-        settings = default_settings()
+        settings = settings if settings is not None else default_settings()
         return Harness(
             builder=self.builder,
             repo=self.repo,

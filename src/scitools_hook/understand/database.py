@@ -505,18 +505,25 @@ class DatabaseManager:
         """Discard **both** databases when what they were built from has changed.
 
         Both, not the side in hand, and that is the whole reason this is a method. A
-        database is built for a language set with one Understand; when either changes, each
-        side is stale, but only one of them is being ensured. Recording the new values while
+        database is built for a language set with one Understand under one set of Python
+        import paths; when any of them changes, each side is stale, but only one of them is
+        being ensured. Recording the new values while
         rebuilding a single side would leave the other side matching the record and never
         rebuilt -- stale for good, with the record saying it is current.
         """
         version = self._understand_version()
-        if state.languages == languages and state.created_with == version:
+        import_paths = list(self._settings.project.python_import_paths)
+        if (
+            state.languages == languages
+            and state.created_with == version
+            and state.python_import_paths == import_paths
+        ):
             return
         discard(self._paths.before_db)
         discard(self._paths.after_db)
         state.languages = languages
         state.created_with = version
+        state.python_import_paths = import_paths
         state.forget_parse_errors()
 
     # --- the declared architecture (req 6.3, 6.7) --------------------------------
@@ -723,10 +730,6 @@ class DatabaseManager:
         analysing one is an error); a ``no`` to the second sends the whole run through a full
         analysis, because a name that cannot be written cannot be worked around.
         """
-        # Re-applied on every incremental pass, not only at `create`: the setting lives in the
-        # database, and a database built before the operator added the key would otherwise
-        # keep resolving imports the old way until something forced a full rebuild.
-        set_python_import_paths(self._und, db, tree, self._settings.project.python_import_paths)
         removals = _selection(tree, delta.deleted, languages)
         changed = _selection(tree, sorted({*delta.added, *delta.modified}), languages)
         blocked = _unlistable([*removals, *changed])
