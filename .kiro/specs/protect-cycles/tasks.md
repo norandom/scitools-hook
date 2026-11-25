@@ -21,4 +21,16 @@ is not changed.
 
 ## Result, 2026-11-25
 
-Not judged yet.
+`lesscode-core step check`: accepted (`verdict.json`, `a0a45dd`). `lesscode-core step protect
+result`: exit 0 (`protection.json`).
+
+| Function | Noticed before | Noticed now | Written off | Waiting |
+| --- | --- | --- | --- | --- |
+| `_finding` | 2 of 4 | 3 of 4 | 1 | 0 |
+
+Written off, with the owner's approval (`write-offs.json`): `arg_swap@138:8`
+(`nothing_a_caller_sees`). It swaps two keyword arguments of `Finding(...)`, which Python binds by
+name. Approved by Marius Ciepluch on 2026-11-25 (`421c1ef`).
+
+All 1 function is protected enough. `src/scitools_hook/analysis/structure/cycles.py` is unchanged
+since the base.

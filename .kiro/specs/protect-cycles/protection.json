@@ -1,0 +1,35 @@
+{
+  "receipt": "step-protection-v1",
+  "spec": "protect-cycles",
+  "base": "73a736e707912ae2c5e29503be42a632ced8dd17",
+  "revision": "421c1efdd10ff9112c890d2b8a70eb24ad766f14",
+  "verdict_sha256": "d9bf65ab75ec210cc4889f337051368514cd46a40df5b98fc3467f847772bfa9",
+  "result": "protected_enough",
+  "unnoticed_rose": false,
+  "functions": [
+    {
+      "file": "src/scitools_hook/analysis/structure/cycles.py",
+      "function": "_finding",
+      "noticed_before": 2,
+      "noticed_now": 3,
+      "written_off": 1,
+      "waiting": 0,
+      "write_offs": [
+        {
+          "file": "src/scitools_hook/analysis/structure/cycles.py",
+          "function": "_finding",
+          "fault": "arg_swap@138:8",
+          "kind": "nothing_a_caller_sees",
+          "reason": "The fault swaps `kind=\"structural\"` and `rule=_RULE[level]` in the call `Finding(...)`. Both are keyword arguments, and Python binds keyword arguments by name, so the Finding built is the same whatever their order.",
+          "proposed_by": "agent",
+          "approved_by": "Marius Ciepluch",
+          "approved_at": "2026-11-25"
+        }
+      ],
+      "waiting_faults": [],
+      "noticed_write_offs": []
+    }
+  ],
+  "reported": [],
+  "from_the_base_run": []
+}
