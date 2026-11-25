@@ -1,0 +1,52 @@
+{
+  "base": "73a736e707912ae2c5e29503be42a632ced8dd17",
+  "branch": "protect/protect-cycles",
+  "env": {},
+  "focus": {
+    "src/scitools_hook/analysis/structure/cycles.py": [
+      "_finding"
+    ]
+  },
+  "language": "python",
+  "max_token_growth": 0,
+  "outputs": {
+    "evidence": ".kiro/specs/protect-cycles/evidence.json",
+    "ledger": ".kiro/steps/ledger.jsonl",
+    "verdict": ".kiro/specs/protect-cycles/verdict.json"
+  },
+  "run": {
+    "error_output_patterns": [
+      "docker: Error response from daemon",
+      "failed to connect to the docker API",
+      "Cannot connect to the Docker daemon",
+      "Unable to find image"
+    ],
+    "exclusions": [
+      ".git",
+      ".venv",
+      "node_modules"
+    ],
+    "invalid_output_patterns": [],
+    "runner_evidence_patterns": [
+      " passed"
+    ],
+    "timeout_ceiling_s": 1800,
+    "timeout_floor_s": 300,
+    "workers": 2
+  },
+  "scope": [
+    "src/scitools_hook/analysis/structure/cycles.py"
+  ],
+  "spec": "protect-cycles",
+  "step": "protect-cycles",
+  "test": [
+    "pwsh",
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    "docker run --rm -v \"$($PWD.Path):/src:ro\" lesscode-stage/scitools-hook-tests:2026-11-25 run-tests -n 4; exit $LASTEXITCODE"
+  ],
+  "test_paths": [
+    "tests/"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "base": "73a736e707912ae2c5e29503be42a632ced8dd17",
+  "chosen": [
+    {
+      "faults": [
+        {
+          "column": 18,
+          "id": "arg_swap@138:8",
+          "line": 137,
+          "operator": "arg_swap@138:8",
+          "seconds": 183.5,
+          "text": "(\r\n        kind=\"structural\",\r\n        rule=_RULE[level],\r\n        scope=level,\r\n        path=members[0],\r\n        limit_source=\"rule\",\r\n        severity=severity,\r\n        blocking=severity == \"error\",\r\n        message=_message(members, closing, level, compared),\r\n        details={\"members\": members, \"closing_refs\": closing},\r\n    )"
+        },
+        {
+          "column": 24,
+          "id": "arg_swap@145:25",
+          "line": 145,
+          "operator": "arg_swap@145:25",
+          "seconds": 168.8,
+          "text": "(members, closing, level, compared)"
+        }
+      ],
+      "file": "src/scitools_hook/analysis/structure/cycles.py",
+      "function": "_finding",
+      "noticed": 2,
+      "other": 0,
+      "unnoticed": 2
+    }
+  ],
+  "left_out": [],
+  "plan": {
+    "file": "D:/BuildArtifacts/lesscode/brownfield-test-stage/stage-5.2/plan.json",
+    "sha256": "e58a704bd75c0d66c9ea3bcc8e7d1cf8c31384dc31aec4dfff3d48f310b92a64"
+  },
+  "receipt": "step-stage-v1",
+  "reported": [],
+  "spec": "protect-cycles",
+  "test": [
+    "pwsh",
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    "docker run --rm -v \"$($PWD.Path):/src:ro\" lesscode-stage/scitools-hook-tests:2026-11-25 run-tests -n 4; exit $LASTEXITCODE"
+  ],
+  "to_run_again": {
+    "faults": 4,
+    "seconds": 716.5
+  }
+}
