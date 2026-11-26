@@ -1,0 +1,92 @@
+{
+  "receipt": "step-verdict-v1",
+  "step": "protect-cycles",
+  "spec": "protect-cycles",
+  "base": "73a736e707912ae2c5e29503be42a632ced8dd17",
+  "revision": "5543663c30dbaca4e7c53e356485e04edcc91d04",
+  "hashes": {
+    "scope": {
+      "src/scitools_hook/analysis/structure/cycles.py": "b07e4b8165f37718f24cef3aebf6e25f13a8f5ee"
+    },
+    "tests": "c75d23f012a6666c42ae47e20005b4f8b1eeb02b1b649c0914a476b5c49c6e35",
+    "declaration": "1734f4b9611df866eade8491b830db310dfef792"
+  },
+  "checks": [
+    {
+      "name": "declaration and revisions",
+      "result": "pass",
+      "detail": "base 73a736e, step 5543663"
+    },
+    {
+      "name": "changes stay in scope",
+      "result": "pass",
+      "detail": "only scope, tests and the step's own files change"
+    },
+    {
+      "name": "pins apart from the change",
+      "result": "pass",
+      "detail": "no commit changes tests and code under test together"
+    },
+    {
+      "name": "size",
+      "result": "pass",
+      "detail": "within the declared growth"
+    },
+    {
+      "name": "state frame",
+      "result": "pass",
+      "detail": "no state write outside the declared frame, or none declared"
+    },
+    {
+      "name": "tests and fault runs",
+      "result": "pass",
+      "detail": "the project's tests pass on the base and on the step"
+    },
+    {
+      "name": "planted faults",
+      "result": "pass",
+      "detail": "in no function are more faults unnoticed after the step than before"
+    }
+  ],
+  "functions_run": {
+    "src/scitools_hook/analysis/structure/cycles.py": [
+      "_finding"
+    ]
+  },
+  "functions": [
+    {
+      "file": "src/scitools_hook/analysis/structure/cycles.py",
+      "function": "_finding",
+      "before": {
+        "noticed": 2,
+        "unnoticed": 2,
+        "other": 0
+      },
+      "after": {
+        "noticed": 3,
+        "unnoticed": 1,
+        "other": 0
+      },
+      "unnoticed_before": [
+        "#3 line 137 arg_swap@138:8",
+        "#4 line 145 arg_swap@145:25"
+      ],
+      "unnoticed_after": [
+        "#3 line 137 arg_swap@138:8"
+      ]
+    }
+  ],
+  "unmatched_functions": [],
+  "size": {
+    "tokens": [
+      694,
+      694
+    ],
+    "nodes": [
+      716,
+      716
+    ]
+  },
+  "result": "accepted",
+  "reasons": []
+}

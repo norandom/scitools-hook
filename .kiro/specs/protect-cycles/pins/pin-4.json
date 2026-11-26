@@ -1,0 +1,12 @@
+{
+  "receipt": "step-pin-v1",
+  "step": "protect-cycles",
+  "base": "73a736e707912ae2c5e29503be42a632ced8dd17",
+  "tests_of": "5bdbb3a091254960e18723a85753841fc35103fc",
+  "fault": "#4 line 145 arg_swap@145:25",
+  "result": "admitted",
+  "reason": "the tests with the pin pass on the unchanged code and fail on the fault",
+  "remaining_unnoticed": [
+    "#3 line 137 arg_swap@138:8"
+  ]
+}

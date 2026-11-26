@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "base": "73a736e707912ae2c5e29503be42a632ced8dd17",
+  "write_offs": [
+    {
+      "file": "src/scitools_hook/analysis/structure/cycles.py",
+      "function": "_finding",
+      "fault": "arg_swap@138:8",
+      "kind": "nothing_a_caller_sees",
+      "reason": "The fault swaps `kind=\"structural\"` and `rule=_RULE[level]` in the call `Finding(...)`. Both are keyword arguments, and Python binds keyword arguments by name, so the Finding built is the same whatever their order.",
+      "proposed_by": "agent",
+      "approved_by": "Marius Ciepluch",
+      "approved_at": "2026-11-25"
+    }
+  ]
+}
